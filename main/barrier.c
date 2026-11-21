@@ -104,9 +104,9 @@ static void barrier_set_relays(bool up, bool down)
 
     motor_set_speed(g_barrier_config.motor_speed_percent ? g_barrier_config.motor_speed_percent : 8);
     if (up)
-        move_fwd();
-    if (down)
         move_bck();
+    if (down)
+        move_fwd();
 
 
     s_last_up = up;
@@ -648,8 +648,8 @@ void barrier_task(void *arg)
             (1ULL << LOOP_GPIO) |
             (1ULL << FINISH_UP_GPIO) |
             (1ULL << FINISH_DOWN_GPIO),
-        .mode = GPIO_MODE_INPUT_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = 1,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE};
     gpio_config(&io);
@@ -705,14 +705,14 @@ void barrier_task(void *arg)
                 {
                     gpio_set_level(RELE1_GPIO, 1);
                     motor_set_speed(g_barrier_config.motor_speed_percent ? g_barrier_config.motor_speed_percent : 8);
-                    move_fwd();
+                    move_bck();
                     s_last_up = true;
                 }
                 else if (s_state == BARRIER_CLOSING && !s_last_down)
                 {
                     gpio_set_level(RELE2_GPIO, 1);
                     motor_set_speed(g_barrier_config.motor_speed_percent ? g_barrier_config.motor_speed_percent : 8);
-                    move_bck();
+                    move_fwd();
                     s_last_down = true;
                 }
                 s_relay_switch_pending = false;
