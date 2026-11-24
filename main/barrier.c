@@ -38,6 +38,7 @@ static int64_t s_open_expire_time = 0;
 static bool s_error = false;
 static bool s_move_timeout = false;
 static char s_error_msg[80] = "";
+static bool s_from_partial = false;  // Track if current move started from partial position (reversed direction)
 
 #define BARRIER_SWITCH_DELAY_MS 50
 
@@ -168,6 +169,7 @@ static void barrier_timer_cb(TimerHandle_t xTimer)
         xTimerChangePeriod(s_timer, pdMS_TO_TICKS(g_barrier_config.barrier_open_ms), 0);
         xTimerStart(s_timer, 0);
         s_move_timeout = true;
+        s_from_partial = true;
         ESP_LOGI(TAG, "Barrier fully opened by time out up");
     }
     else if (s_state == BARRIER_OPEN)
@@ -175,6 +177,8 @@ static void barrier_timer_cb(TimerHandle_t xTimer)
         if (!barrier_read_loop())
         {
             s_state = BARRIER_CLOSING;
+            gpio_set_level(RELE3_GPIO, 0);
+
             barrier_set_relays(false, true);
             s_move_start_time = esp_timer_get_time();
             s_move_timeout = false;
@@ -195,7 +199,8 @@ static void barrier_timer_cb(TimerHandle_t xTimer)
         s_state = BARRIER_IDLE;
         barrier_stop_relays();
         s_move_timeout = true;
-        ESP_LOGI(TAG, "Barrier closed (timer)");
+        s_from_partial = true;
+        ESP_LOGI(TAG, "Barrier closed (TIMEOUT)");
     }
 
     xSemaphoreGive(s_mutex);
@@ -292,52 +297,43 @@ void barrier_trigger_open(void)
 
         xTimerStop(s_timer, 0);
 
-        uint32_t opening_time =
-            s_time_up_ms ? s_time_up_ms : g_barrier_config.barrier_opening_ms;
-
         if (s_state == BARRIER_CLOSING)
         {
-            uint32_t closing_time =
+            // Reversing from closing to opening.
+            // s_time_up_ms / s_time_down_ms are position references only.
+            // Motor stop timer uses config barrier_opening_ms.
+            uint32_t closing_ref =
                 s_time_down_ms ? s_time_down_ms : g_barrier_config.barrier_closing_ms;
+            uint32_t opening_ref =
+                s_time_up_ms ? s_time_up_ms : g_barrier_config.barrier_opening_ms;
 
             int64_t now = esp_timer_get_time();
 
-            int64_t elapsed_close_ms =
-                (now - s_move_start_time) / 1000;
-
+            int64_t elapsed_close_ms = (now - s_move_start_time) / 1000;
             if (elapsed_close_ms < 0)
                 elapsed_close_ms = 0;
+            if (elapsed_close_ms > closing_ref)
+                elapsed_close_ms = closing_ref;
 
-            if (elapsed_close_ms > closing_time)
-                elapsed_close_ms = closing_time;
-
+            // Position reference: pretend opening started earlier so the
+            // current position matches (1 - elapsed_close/closing_ref) of full travel.
             int64_t elapsed_open_ms =
-                (elapsed_close_ms * opening_time) /
-                closing_time;
+                (opening_ref * (closing_ref - elapsed_close_ms)) / closing_ref;
+            s_move_start_time = now - (elapsed_open_ms * 1000LL);
 
-            s_move_start_time =
-                now - (elapsed_open_ms * 1000LL);
-
+            // Motor stop timer uses config opening time, scaled by remaining travel.
             uint32_t remaining_open_ms =
-                opening_time - (uint32_t)elapsed_open_ms;
-
+                (uint32_t)((elapsed_close_ms * (int64_t)g_barrier_config.barrier_opening_ms) / closing_ref);
             if (remaining_open_ms < 100)
                 remaining_open_ms = 100;
 
-            xTimerChangePeriod(
-                s_timer,
-                pdMS_TO_TICKS(remaining_open_ms),
-                0);
+            xTimerChangePeriod(s_timer, pdMS_TO_TICKS(remaining_open_ms), 0);
+            s_from_partial = true;
         }
         else
         {
-            //s_position_percent = 0;
             s_move_start_time = esp_timer_get_time();
-
-            xTimerChangePeriod(
-                s_timer,
-                pdMS_TO_TICKS(opening_time),
-                0);
+            xTimerChangePeriod(s_timer, pdMS_TO_TICKS(g_barrier_config.barrier_opening_ms), 0);
         }
 
         xTimerStart(s_timer, 0);
@@ -378,7 +374,7 @@ void barrier_position_reached_up(void)
     {
         int64_t now = esp_timer_get_time();
         int64_t elapsed_ms = (now - s_move_start_time) / 1000;
-        if (elapsed_ms > 0 && elapsed_ms < 60000)
+        if (elapsed_ms > 0 && elapsed_ms < 60000 && !s_from_partial)
         {
             s_time_up_ms = (uint32_t)elapsed_ms;
         }
@@ -397,7 +393,8 @@ void barrier_position_reached_up(void)
 
             xTimerReset(s_timer, 0);
         }
-        ESP_LOGI(TAG, "Barrier fully opened by finish up switch, time_up_ms=%u", s_time_up_ms);
+        ESP_LOGI(TAG, "Barrier fully opened by finish up switch, time_up_ms=%u%s", s_time_up_ms, s_from_partial ? " (from partial position, not updated)" : "");
+        s_from_partial = false;
     }
 
     xSemaphoreGive(s_mutex);
@@ -410,7 +407,6 @@ void barrier_position_reached_down(void)
         ESP_LOGE(TAG, "barrier_position_reached_down: not initialized");
         return;
     }
-    gpio_set_level(RELE3_GPIO, 0);
 
     if (xSemaphoreTake(s_mutex, pdMS_TO_TICKS(100)) != pdTRUE)
     {
@@ -425,7 +421,7 @@ void barrier_position_reached_down(void)
     {
         int64_t now = esp_timer_get_time();
         int64_t elapsed_ms = (now - s_move_start_time) / 1000;
-        if (elapsed_ms > 0 && elapsed_ms < 60000)
+        if (elapsed_ms > 0 && elapsed_ms < 60000 && !s_from_partial)
         {
             s_time_down_ms = (uint32_t)elapsed_ms;
         }
@@ -436,7 +432,8 @@ void barrier_position_reached_down(void)
         {
             xTimerStop(s_timer, 0);
         }
-        ESP_LOGI(TAG, "Barrier fully closed by finish down switch, time_down_ms=%u, set s_position_percent = 0", s_time_down_ms);
+        ESP_LOGI(TAG, "Barrier fully closed by finish down switch, time_down_ms=%u%s", s_time_down_ms, s_from_partial ? " (from partial position, not updated)" : "");
+        s_from_partial = false;
     }
     else if (s_state == BARRIER_OPENING)
     {
@@ -559,7 +556,7 @@ static void barrier_update_status(int loop, int finish_up, int finish_down, char
         }
         else
         {
-            snprintf(buf, len, "Idle (%s)", (s_move_timeout) ? "Timer" : "Finish");
+            snprintf(buf, len, "Idle (%s)", (s_move_timeout) ? "TIMEOUT" : "Finish");
         }
         break;
 
@@ -592,7 +589,7 @@ static void barrier_update_status(int loop, int finish_up, int finish_down, char
                 remaining = 0;
             if (remaining_ms)
                 *remaining_ms = (uint32_t)remaining;
-            snprintf(buf, len, "Open (%s) (hold for %ds)", (s_move_timeout) ? "Timer" : "Finish", (int)((remaining + 999) / 1000));
+            snprintf(buf, len, "Open (%s) (hold for %ds)", (s_move_timeout) ? "TIMEOUT" : "Finish", (int)((remaining + 999) / 1000));
         }
         break;
 
