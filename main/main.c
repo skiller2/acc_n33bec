@@ -398,7 +398,7 @@ static void door_reader_task(void *arg)
                 if (g_config.door_alarm_secs >0)
                     dispatch_log_event(7, 1, 0, 0);
                 door1_open_since = 0;  //DOOR NORMAL
-                play_melody_async(0, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, 60);
+                play_melody_async(0, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, g_config.door_open_alarm_buzzer_duration_secs);
 
             }
             last_door1 = door1;
@@ -417,7 +417,7 @@ static void door_reader_task(void *arg)
                 if (g_config.door_alarm_secs >0)
                     dispatch_log_event(7, 2, 0, 0);  //DOOR2 NORMAL
                 door2_open_since = 0;
-                play_melody_async(0, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, 60);
+                play_melody_async(0, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, g_config.door_open_alarm_buzzer_duration_secs);
             }
             last_door2 = door2;
         }
@@ -478,7 +478,7 @@ static void door_reader_task(void *arg)
                 dispatch_log_event(7, 1, 1, 0);  //Trigger ALARM
                 door1_open_since = 0;
 
-                play_melody_async(PORT1_BUZZER, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, 60);
+                play_melody_async(PORT1_BUZZER, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, g_config.door_open_alarm_buzzer_duration_secs);
 //                door1_alarm_sent = true;
             }
         }
@@ -492,7 +492,7 @@ static void door_reader_task(void *arg)
                 ESP_LOGW(TAG, "Door2 open for more than %u seconds, dispatching alarm", g_config.door_alarm_secs);
                 dispatch_log_event(7, 2, 1, 0);  //ARAM DOOR2 TRIGGER
                 door2_open_since = 0;
-                play_melody_async(PORT2_BUZZER, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, 60);
+                play_melody_async(PORT2_BUZZER, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, g_config.door_open_alarm_buzzer_duration_secs);
             }
         }
         vTaskDelay(pdMS_TO_TICKS(g_config.input_debounce_ms));

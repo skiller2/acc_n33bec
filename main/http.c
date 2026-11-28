@@ -1039,6 +1039,10 @@ static esp_err_t post_config(httpd_req_t *req)
     if (cJSON_IsNumber(item))
         cfg.door_alarm_secs = (uint32_t)item->valuedouble;
 
+    item = cJSON_GetObjectItemCaseSensitive(json, "door_open_alarm_buzzer_duration_secs");
+    if (cJSON_IsNumber(item))
+        cfg.door_open_alarm_buzzer_duration_secs = (uint32_t)item->valuedouble;
+
     item = cJSON_GetObjectItemCaseSensitive(json, "invert_door1");
     if (cJSON_IsNumber(item))
         cfg.invert_door1 = (uint8_t)item->valuedouble;
@@ -1219,6 +1223,7 @@ static esp_err_t get_config(httpd_req_t *req)
     cJSON_AddNumberToObject(json, "device_id", g_config.device_id);
     cJSON_AddNumberToObject(json, "keep_alive_secs", g_config.keep_alive_secs);
     cJSON_AddNumberToObject(json, "door_alarm_secs", g_config.door_alarm_secs);
+    cJSON_AddNumberToObject(json, "door_open_alarm_buzzer_duration_secs", g_config.door_open_alarm_buzzer_duration_secs);
     cJSON_AddNumberToObject(json, "invert_door1", g_config.invert_door1);
     cJSON_AddNumberToObject(json, "invert_door2", g_config.invert_door2);
 

@@ -457,6 +457,7 @@ function loadConfig() {
       document.getElementById('device_id').value = cfg.device_id;
       document.getElementById('keep_alive_secs').value = cfg.keep_alive_secs;
       document.getElementById('door_alarm_secs').value = cfg.door_alarm_secs;
+      document.getElementById('door_open_alarm_buzzer_duration_secs').value = cfg.door_open_alarm_buzzer_duration_secs;
       document.getElementById('invert_door1').value = cfg.invert_door1;
       document.getElementById('invert_door2').value = cfg.invert_door2;
       setStatus('Config loaded', 'success');
@@ -484,6 +485,7 @@ function saveConfig() {
     device_id: parseInt(document.getElementById('device_id').value),
     keep_alive_secs: parseInt(document.getElementById('keep_alive_secs').value),
     door_alarm_secs: parseInt(document.getElementById('door_alarm_secs').value),
+    door_open_alarm_buzzer_duration_secs: parseInt(document.getElementById('door_open_alarm_buzzer_duration_secs').value),
     invert_door1: parseInt(document.getElementById('invert_door1').value),
     invert_door2: parseInt(document.getElementById('invert_door2').value)
   };
