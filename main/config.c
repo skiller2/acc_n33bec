@@ -92,7 +92,7 @@ static void clamp_config(config_t *config)
         config->keep_alive_secs = 10; // Seconds to send keepalive    
     }
     if (config->door_alarm_secs == 0) {
-        config->door_alarm_secs = 8; // Default door alarm timeout in seconds
+        config->door_alarm_secs = 0; // Default door alarm timeout in seconds
     }
     // invert_door1 / invert_door2 are uint8_t, 0 or 1; no clamp needed beyond that
 

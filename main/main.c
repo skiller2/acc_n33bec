@@ -395,7 +395,8 @@ static void door_reader_task(void *arg)
             }
             else
             {
-                dispatch_log_event(7, 1, 0, 0);
+                if (g_config.door_alarm_secs >0)
+                    dispatch_log_event(7, 1, 0, 0);
                 door1_open_since = 0;  //DOOR NORMAL
                 play_melody_async(0, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, 60);
 
@@ -413,7 +414,8 @@ static void door_reader_task(void *arg)
             }
             else
             {
-                dispatch_log_event(7, 2, 0, 0);  //DOOR2 NORMAL
+                if (g_config.door_alarm_secs >0)
+                    dispatch_log_event(7, 2, 0, 0);  //DOOR2 NORMAL
                 door2_open_since = 0;
                 play_melody_async(0, door_open_alarm, sizeof(door_open_alarm) / sizeof(tone_t), 1.0, 60);
             }
