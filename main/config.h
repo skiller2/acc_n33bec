@@ -30,7 +30,7 @@ extern "C" {
 
 #define PWMSERVO_GPIO GPIO_NUM_15
 
-#define IS_BARRIER true
+#define IS_BARRIER false
 
 #define STORAGE_NAMESPACE "storage"
 
