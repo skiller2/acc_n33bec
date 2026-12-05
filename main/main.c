@@ -178,7 +178,7 @@ void log_input_task(void *arg)
         ESP_LOGI(TAG, "resumed %lu logs from pending.dat", (unsigned long)drained_count);
     }
 
-    while (1)
+while (1)
     {
         if (xQueueReceive(queue_remote_logs, &qevt, portMAX_DELAY) == pdTRUE)
         {
@@ -189,7 +189,16 @@ void log_input_task(void *arg)
                 .ts = qevt.ts,
                 .send_retry = qevt.send_retry};
 
-            err = send_json(evt.event_id, evt.port_id, evt.value, 1500);
+
+            // Check if we have IP connectivity before sending
+            if ((xEventGroupGetBits(s_ip_event_group) & HAVE_IP) == 0)
+            {
+                err = ESP_ERR_INVALID_STATE;
+            }
+            else
+            {
+                err = send_json(evt.event_id, evt.port_id, evt.value, 1500);
+            }
 
             if (err != ESP_OK && evt.event_id != 20)
             {
@@ -752,9 +761,9 @@ void app_main()
     //=========================================
     // Wait for valid time from NTP or RTC
 
-#if !CONFIG_SKIP_WAIT_FOR_RTC
+//#if !CONFIG_SKIP_WAIT_FOR_RTC
     wait_for_valid_time();
-#endif
+//#endif
 
     //=========================================
 

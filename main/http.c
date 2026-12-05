@@ -153,6 +153,9 @@ esp_err_t send_json(uint8_t event_id, uint8_t port_id, uint64_t value, uint32_t 
     set_led_color(110, 110, 0);
 
 
+
+
+
     build_event_url(event_url, sizeof(event_url));
 
     esp_http_client_config_t config = {
