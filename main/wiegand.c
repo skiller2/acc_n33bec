@@ -91,8 +91,8 @@ static uint8_t reverse_bits_byte(uint8_t b)
 static uint8_t get_bit(const uint8_t *data, size_t bit_index)
 {
     size_t byte = bit_index / 8;
-    size_t bit  = bit_index % 8;   // ✅ FIXED
-//    return (data[byte] >> bit) & 1;
+    size_t bit = bit_index % 8; // ✅ FIXED
+                                //    return (data[byte] >> bit) & 1;
     return (data[byte] >> (7 - bit)) & 1;
 }
 
@@ -105,12 +105,12 @@ static uint64_t decode_packet(const data_packet_t *packet)
     }
 
     const uint8_t *data = packet->data;
-    const size_t start = 0;  // direct Wiegand stream starts at bit 0
+    const size_t start = 0; // direct Wiegand stream starts at bit 0
 
-    uint8_t parity1   = get_bit(data, start);
-    uint8_t facility  = 0;
-    uint16_t card     = 0;
-    uint8_t parity2   = get_bit(data, start + 25);
+    uint8_t parity1 = get_bit(data, start);
+    uint8_t facility = 0;
+    uint16_t card = 0;
+    uint8_t parity2 = get_bit(data, start + 25);
 
     for (size_t i = 0; i < 8; ++i)
     {
@@ -122,15 +122,14 @@ static uint64_t decode_packet(const data_packet_t *packet)
         card = (card << 1) | get_bit(data, start + 9 + i);
     }
 
-
     uint32_t full_wiegand = 0;
 
-/*
-    for (size_t i = 0; i < 24; ++i)
-    {
-        full_wiegand = (full_wiegand << 1) | get_bit(data, start + 1 + i);
-    }
-*/
+    /*
+        for (size_t i = 0; i < 24; ++i)
+        {
+            full_wiegand = (full_wiegand << 1) | get_bit(data, start + 1 + i);
+        }
+    */
 
     for (size_t i = 0; i < 26; ++i)
     {
@@ -139,7 +138,6 @@ static uint64_t decode_packet(const data_packet_t *packet)
 
     uint32_t full_wiegand_noparity = ((uint32_t)facility << 16) | card;
 
-
     printf("Parity1   : %d\n", parity1);
     printf("Facility  : %u\n", facility);
     printf("Card      : %u\n", card);
@@ -147,7 +145,6 @@ static uint64_t decode_packet(const data_packet_t *packet)
 
     printf("Wiegand26 : %lu\n", full_wiegand);
     printf("WG26 W/O P: %lu\n", full_wiegand_noparity);
-
 
     return full_wiegand;
 }
@@ -172,15 +169,14 @@ static void wiegand_tsk(void *arg)
                                         true, CONFIG_EXAMPLE_BUF_SIZE, reader_callback,
                                         WIEGAND_MSB_FIRST, WIEGAND_LSB_FIRST));
 
-
     data_packet_t p;
 
-    p.bits=26;
-    p.data[0]=0x9f;
-    p.data[1]=0x48;
-    p.data[2]=0x2e;
-    p.data[3]=0x40;
-    
+    p.bits = 26;
+    p.data[0] = 0x9f;
+    p.data[1] = 0x48;
+    p.data[2] = 0x2e;
+    p.data[3] = 0x40;
+
     decode_packet(&p);
 
     while (1)
@@ -188,13 +184,21 @@ static void wiegand_tsk(void *arg)
         ESP_LOGI(TAG, "Waiting for Wiegand data (reader %d)...", task_args->port_id);
         if (xQueueReceive(task_args->packet_queue, &p, portMAX_DELAY) == pdTRUE)
         {
-            // dump received data
-            printf("==========================================\n");
-            printf("Bits received: %d\n", p.bits);
-            printf("Received data (bin):");
-
             /* Print each bit as 0 or 1 (no separators) */
             int total_bits = p.bits;
+
+            if (total_bits < 20 || total_bits > 64)
+            {
+                ESP_LOGE(TAG, "wiegand_tsk: unexpected bit count %d", total_bits);
+                continue;
+            }
+
+
+            // dump received data
+            printf("==========================================\n");
+            printf("Bits received: %d\n", total_bits);
+            printf("Received data (bin):");
+
             for (int bit = 0; bit < total_bits; ++bit)
             {
                 printf("%d", (int)get_bit(p.data, bit));
@@ -214,7 +218,7 @@ static void wiegand_tsk(void *arg)
             {
                 uint64_t card_value = decode_packet(&p);
 
-                //uint64_t card_value = decode_wiegand26_auto(&p);
+                // uint64_t card_value = decode_wiegand26_auto(&p);
                 if (card_value == 0)
                 {
                     ESP_LOGW(TAG, "wiegand_tsk: failed to decode card value");
